@@ -14,7 +14,7 @@ exports.list = async (req, res) => {
   if (priority) filter.priority = priority;
 
   const issues = await Issue.find(filter).sort({ createdAt: sort === 'oldest' ? 1 : -1 }).lean();
-  // ponytail: sorted in memory since there is no pagination; use an aggregation if lists get large
+  // Sorted in memory because there is no pagination; switch to an aggregation if lists get large
   if (sort === 'priority') issues.sort((a, b) => priorityRank[b.priority] - priorityRank[a.priority]);
   res.json(issues);
 };
