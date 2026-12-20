@@ -1,167 +1,96 @@
 # BugBoard
 
-BugBoard is a small bug tracker for small teams. Bugs usually end up scattered across chats and notes, and nobody is sure which ones are still open. BugBoard keeps them in one place where you can search them, and every bug has a clear status.
+A small bug tracker for small teams. Bugs get lost in chats and notes, so BugBoard keeps them in one searchable place, each with a status. Built with MongoDB, Express, React and Node for the Frigga Cloud internship assessment.
 
-It is a MERN app (MongoDB, Express, React, Node) built as an internship assessment for Frigga Cloud.
+![BugBoard](docs/screenshot-desktop.png)
 
-![BugBoard on desktop](docs/screenshot-desktop.png)
+## Features
 
-## What it does
+- Create, view, edit and delete issues (title, description, priority, status, optional assignee)
+- Change status directly from the issue card
+- Search by title, filter by status and priority, sort by newest / oldest / priority
+- Counts of open, in progress and done issues
+- Validation in the form and on the API
+- Loading, empty and error states, works on mobile
+- No login (kept out to keep the scope small)
 
-- Create, view, edit and delete issues. An issue has a title, description, priority (low / medium / high), status (open / in progress / done), an optional assignee and timestamps.
-- Change the status straight from the issue card, without opening the edit form.
-- Search by title, filter by status and priority, and sort by newest, oldest or priority.
-- Show how many issues are open, in progress and done.
-- Validate input in the form and again on the API, and show clear error messages.
-- Show loading, empty and error states, and work on small screens.
+## Tech
 
-There is no login. That was left out on purpose to keep the scope small.
+React (Vite) with plain CSS, Node, Express 5, Mongoose, zod, MongoDB. Tests use Jest, Supertest and mongodb-memory-server.
 
-## Built with
-
-- **Frontend:** React 19, Vite, plain CSS
-- **Backend:** Node.js, Express 5, Mongoose, zod
-- **Database:** MongoDB
-- **Tests:** Jest, Supertest, mongodb-memory-server
-
-I kept the dependency list short:
-
-- `zod` checks request data on the API.
-- `mongoose` handles the schema and queries.
-- The three test packages let the API tests run against a temporary in-memory MongoDB, so they never touch real data.
-- I did not add `cors`, because Vite proxies `/api` during development.
-- I did not add `dotenv`, because Node can read a `.env` file itself.
-
-## How it is organised
+## Structure
 
 ```
 server/
-  app.js                 builds the Express app (no listen, so tests can import it)
-  server.js              connects to MongoDB and starts listening
-  models/Issue.js        Mongoose schema
-  validators/issue.js    zod schemas for create, update and the list query
-  controllers/issues.js  one function per endpoint
-  routes/issues.js       maps URLs to controllers and checks the id format
-  middleware/errors.js   404 handler and the single error handler
-  tests/                 Jest + Supertest tests
-
+  app.js          Express app (no listen, so tests can import it)
+  server.js       connects to MongoDB and starts the server
+  models/         Mongoose schema
+  validators/     zod schemas
+  controllers/    endpoint logic
+  routes/         URL -> controller
+  middleware/     404 and error handler
+  tests/
 client/src/
-  api/issues.js          the only file that calls fetch
-  components/            StatsBar, Filters, IssueForm, IssueList, IssueCard
-  App.jsx                holds the state (filters, issues, counts, issue being edited)
-  styles.css
+  api/            all fetch calls
+  components/     form, list, card, filters, stats
+  App.jsx         state and data loading
 ```
 
-A request goes through the route, then the controller, where zod validates the input, then Mongoose, and the result is sent back as JSON. Any error thrown along the way ends up in one handler in `middleware/errors.js`, so every error has the same shape:
+Every error from the API has the same shape, and the codes are 400 (bad input, bad id, bad JSON), 404 and 500:
 
 ```json
 { "error": { "message": "Validation failed", "details": { "title": "Title is required" } } }
 ```
 
-`details` only appears for validation errors. A bad input gives 400, a missing issue or route gives 404, and anything unexpected gives 500. Invalid ids and malformed JSON are handled as 400s.
-
-### API
-
-| Method | Path | Notes |
-|---|---|---|
-| GET | `/api/issues` | query: `q`, `status`, `priority`, `sort` (`newest`, `oldest`, `priority`) |
-| GET | `/api/issues/stats` | returns `{ open, in_progress, done }` |
-| GET | `/api/issues/:id` | |
-| POST | `/api/issues` | `title` is required |
-| PATCH | `/api/issues/:id` | any of the fields, at least one |
-| DELETE | `/api/issues/:id` | returns 204 |
+Endpoints: `GET /api/issues` (`q`, `status`, `priority`, `sort`), `GET /api/issues/stats`, `GET/PATCH/DELETE /api/issues/:id`, `POST /api/issues`.
 
 ## Setup
 
-You need Node 22 or newer and a MongoDB instance (a local install or an Atlas connection string).
+Needs Node 22+ and a running MongoDB.
 
 ```bash
-git clone <repo-url>
-cd <repo-folder>
-
-cd server
-npm install
-
-cd ../client
-npm install
+cd server && npm install
+cd ../client && npm install
 ```
 
-The server connects to `mongodb://127.0.0.1:27017/bugboard` on port 5000 by default. To change that, copy `server/.env.example` to `server/.env` and edit it.
+The API uses `mongodb://127.0.0.1:27017/bugboard` on port 5000. To change it, copy `server/.env.example` to `server/.env`.
 
-## Running it
-
-Start the API and the client in two terminals.
+## Run
 
 ```bash
-# terminal 1
-cd server
-npm run dev
-
-# terminal 2
-cd client
-npm run dev
+cd server && npm run dev    # terminal 1
+cd client && npm run dev    # terminal 2
 ```
 
-Then open http://localhost:5173.
+Open http://localhost:5173.
 
 ## Tests
 
 ```bash
-cd server
-npm test
+cd server && npm test
 ```
 
-There are 26 API tests. They cover validation errors, create, list, filter, search, sort, update, delete, 404s, invalid ids, malformed JSON and the stats endpoint. A few of them check edge cases, such as a whitespace-only title, regex characters in the search box and deleting the same issue twice.
+26 API tests: validation, create, list, filter, search, sort, update, delete, 404s, invalid ids, bad JSON and stats. The first run downloads a MongoDB binary. The test script needs `--experimental-vm-modules`, otherwise the MongoDB driver fails to connect inside Jest.
 
-Two things to know:
-
-- The first run downloads a MongoDB binary, so it needs internet and takes a minute.
-- The test script runs Node with `--experimental-vm-modules`. Without it every test fails with a "Missing required sub-document 'driver'" error, because the MongoDB driver loads a module in a way Jest blocks by default.
-
-I did not write frontend tests. I checked the UI by hand in a browser: form validation, debounced search, changing status, the error state and the mobile layout.
+There are no frontend tests. I tested the UI by hand.
 
 ## Screenshots
 
-| Mobile | API unreachable |
-|---|---|
-| ![Mobile layout](docs/screenshot-mobile.png) | ![Error state](docs/screenshot-error.png) |
+![Mobile](docs/screenshot-mobile.png) ![API down](docs/screenshot-error.png)
 
-Demo link: _add link here_
+Demo: _add link_
 
 ## AI development experience
 
-> Fill this in before submitting. Describe how you used Code0 in your own words.
-
-**Overall:** _Two or three sentences on how Code0 fitted into your workflow._
-
-### 1. _Task name_
-- **What I asked Code0:**
-- **How it helped:**
-- **What I checked myself:**
-- **Outcome:**
-
-### 2. _Task name_
-- **What I asked Code0:**
-- **How it helped:**
-- **What I checked myself:**
-- **Outcome:**
-
-### 3. _Task name_
-- **What I asked Code0:**
-- **How it helped:**
-- **What I checked myself:**
-- **Outcome:**
-
-_(Add a fourth and fifth if you have them. Remove any placeholder you don't use.)_
+_Write this in your own words: how you used Code0, then 3-5 tasks, each with what you asked, what it did, what you checked yourself, and the result._
 
 ## Known limitations
 
-- There is no authentication. Anyone who can reach the API can change any issue, and the assignee is free text rather than a real user.
-- The list is not paginated. It returns every matching issue, which is fine for a small team but not for thousands of issues.
-- Sorting by priority is done in JavaScript after the query, because MongoDB would sort the priority words alphabetically.
-- Search only looks at titles, and it uses a regular expression, so it scans the collection instead of using an index.
-- If two people edit the same issue, the last save wins and there is no warning.
-- After every change the client reloads the whole list and the counts instead of updating local state. It is simple and always correct, but it makes more requests than necessary.
-- Deleting uses the browser's `confirm` box and cannot be undone.
-- There are no frontend tests, no end-to-end tests and no CI.
-- There is no production setup. The client builds to static files, but nothing serves them together with the API.
+- No authentication. Assignee is just text.
+- No pagination, so the list returns everything that matches.
+- Priority sort runs in JavaScript, since MongoDB would sort the words alphabetically.
+- Search only covers titles and uses a regex, so it can't use an index.
+- Two people editing one issue: last save wins.
+- The client refetches the whole list after every change.
+- Delete asks with `confirm()` and can't be undone.
+- No frontend or end-to-end tests, no CI, no production setup.
